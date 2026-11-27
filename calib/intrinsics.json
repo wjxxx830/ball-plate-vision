@@ -1,0 +1,115 @@
+{
+  "image_size": [
+    640,
+    480
+  ],
+  "pattern": [
+    11,
+    8
+  ],
+  "square_mm": 15.0,
+  "rms_px": 0.32275881591758177,
+  "camera_matrix": [
+    [
+      585.6679895406373,
+      0.0,
+      325.23651317242127
+    ],
+    [
+      0.0,
+      585.7492836302005,
+      251.4339823103717
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "dist_coeffs": [
+    -0.4675112561731949,
+    0.264962387683149,
+    0.0006065808532143912,
+    -0.0003896234108847112,
+    0.0
+  ],
+  "per_image_error": [
+    {
+      "image": "chess_02.bmp",
+      "reprojection_px": 0.005645951306306499
+    },
+    {
+      "image": "chess_03.bmp",
+      "reprojection_px": 0.005970304503742408
+    },
+    {
+      "image": "chess_04.bmp",
+      "reprojection_px": 0.012036981724645096
+    },
+    {
+      "image": "chess_05.bmp",
+      "reprojection_px": 0.011983433595698421
+    },
+    {
+      "image": "chess_06.bmp",
+      "reprojection_px": 0.004302588406922239
+    },
+    {
+      "image": "chess_07.bmp",
+      "reprojection_px": 0.008747894748119532
+    },
+    {
+      "image": "chess_08.bmp",
+      "reprojection_px": 0.011375635205135797
+    },
+    {
+      "image": "chess_09.bmp",
+      "reprojection_px": 0.003400579309750656
+    },
+    {
+      "image": "chess_10.bmp",
+      "reprojection_px": 0.1296368837038428
+    },
+    {
+      "image": "chess_11.bmp",
+      "reprojection_px": 0.007363240267612708
+    },
+    {
+      "image": "chess_12.bmp",
+      "reprojection_px": 0.007227313640663622
+    },
+    {
+      "image": "chess_13.bmp",
+      "reprojection_px": 0.007099886465813799
+    },
+    {
+      "image": "chess_14.bmp",
+      "reprojection_px": 0.006893939790017414
+    },
+    {
+      "image": "chess_15.bmp",
+      "reprojection_px": 0.008996690314051802
+    },
+    {
+      "image": "chess_16.bmp",
+      "reprojection_px": 0.008588113767252346
+    }
+  ],
+  "used_images": [
+    "chess_02.bmp",
+    "chess_03.bmp",
+    "chess_04.bmp",
+    "chess_05.bmp",
+    "chess_06.bmp",
+    "chess_07.bmp",
+    "chess_08.bmp",
+    "chess_09.bmp",
+    "chess_10.bmp",
+    "chess_11.bmp",
+    "chess_12.bmp",
+    "chess_13.bmp",
+    "chess_14.bmp",
+    "chess_15.bmp",
+    "chess_16.bmp"
+  ]
+}

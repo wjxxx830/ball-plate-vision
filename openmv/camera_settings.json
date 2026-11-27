@@ -1,0 +1,146 @@
+{
+  "title": "OpenMV camera tune - QVGA",
+  "controls": [
+    {
+      "type": "label",
+      "text": "<b>Adjust, then click Save.</b><br/>08_camera_tune.py reads this JSON and previews live. If the image does not change, Stop and Run again.<br/>Exposure is in us; gain and white-balance RGB gains are in dB."
+    },
+    {
+      "type": "tabs",
+      "tab_position": "north",
+      "tabs": [
+        {
+          "title": "Exposure",
+          "tooltip": "Exposure and gain",
+          "controls": [
+            {
+              "type": "combobox",
+              "name": "exposure_mode",
+              "label": "Exposure mode",
+              "value": "manual",
+              "options": ["Manual", "Lock current"],
+              "values": ["manual", "lock"]
+            },
+            {
+              "type": "slider",
+              "name": "exposure_us",
+              "label": "Exposure",
+              "value": 10000,
+              "min": 100,
+              "max": 66000,
+              "step": 100,
+              "suffix": " us",
+              "tooltip": "Shutter time; too long -> motion blur / lower fps"
+            },
+            {
+              "type": "combobox",
+              "name": "gain_mode",
+              "label": "Gain mode",
+              "value": "manual",
+              "options": ["Manual", "Lock current"],
+              "values": ["manual", "lock"]
+            },
+            {
+              "type": "slider",
+              "name": "gain_db",
+              "label": "Gain",
+              "value": 6.0,
+              "min": 0,
+              "max": 24,
+              "step": 0.1,
+              "suffix": " dB",
+              "tooltip": "Higher gain -> brighter but noisier"
+            }
+          ]
+        },
+        {
+          "title": "White balance",
+          "tooltip": "White balance",
+          "controls": [
+            {
+              "type": "combobox",
+              "name": "wb_mode",
+              "label": "WB mode",
+              "value": "lock",
+              "options": ["Lock current", "Manual RGB"],
+              "values": ["lock", "manual"]
+            },
+            {
+              "type": "slider",
+              "name": "wb_r_db",
+              "label": "R gain",
+              "value": 0.0,
+              "min": -20,
+              "max": 20,
+              "step": 0.1,
+              "suffix": " dB"
+            },
+            {
+              "type": "slider",
+              "name": "wb_g_db",
+              "label": "G gain",
+              "value": 0.0,
+              "min": -20,
+              "max": 20,
+              "step": 0.1,
+              "suffix": " dB"
+            },
+            {
+              "type": "slider",
+              "name": "wb_b_db",
+              "label": "B gain",
+              "value": 0.0,
+              "min": -20,
+              "max": 20,
+              "step": 0.1,
+              "suffix": " dB"
+            }
+          ]
+        },
+        {
+          "title": "Image",
+          "tooltip": "Brightness / contrast / saturation",
+          "controls": [
+            {
+              "type": "slider",
+              "name": "brightness",
+              "label": "Brightness",
+              "value": 0,
+              "min": -3,
+              "max": 3,
+              "step": 1
+            },
+            {
+              "type": "slider",
+              "name": "contrast",
+              "label": "Contrast",
+              "value": 0,
+              "min": -3,
+              "max": 3,
+              "step": 1
+            },
+            {
+              "type": "slider",
+              "name": "saturation",
+              "label": "Saturation",
+              "value": 0,
+              "min": -3,
+              "max": 3,
+              "step": 1
+            }
+          ]
+        },
+        {
+          "title": "Tips",
+          "tooltip": "Tuning order",
+          "controls": [
+            {
+              "type": "label",
+              "text": "1. Adjust exposure first so the white ball is not clipped.<br/>2. Adjust gain until bright enough but not too noisy.<br/>3. Keep WB on Lock current; use Manual RGB only if the color cast is obvious.<br/>4. Adjust brightness / contrast / saturation last.<br/>5. Run tools/apply_camera_settings.py to write ball_config.py, then upload_lib.py."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

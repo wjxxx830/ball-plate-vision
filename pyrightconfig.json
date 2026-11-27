@@ -1,0 +1,17 @@
+{
+    "include": [
+        "openmv",
+        "tools"
+    ],
+    "exclude": [
+        "**/__pycache__"
+    ],
+    "extraPaths": [
+        "openmv/lib",
+        "tools",
+        "typings"
+    ],
+    "stubPath": "typings",
+    "pythonVersion": "3.13",
+    "typeCheckingMode": "basic"
+}

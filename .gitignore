@@ -1,0 +1,30 @@
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+
+# ---- 本地交接文档（不公开） ----
+agent.md
+
+# ---- 备份 / 临时文件 ----
+*.bak
+*.bak-vga640
+*.tmp
+*.log
+calib/_wtest.txt
+calib/undistort/
+
+# ---- 工具生成的临时目录 ----
+tools/_pick_test/
+
+# ---- 编辑器 / 系统 ----
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# ---- OpenMV IDE 会话 ----
+*.openmv

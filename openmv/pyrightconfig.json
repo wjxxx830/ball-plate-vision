@@ -1,0 +1,15 @@
+{
+    "include": [
+        "."
+    ],
+    "exclude": [
+        "**/__pycache__"
+    ],
+    "extraPaths": [
+        "lib",
+        "../typings"
+    ],
+    "stubPath": "../typings",
+    "pythonVersion": "3.13",
+    "typeCheckingMode": "basic"
+}

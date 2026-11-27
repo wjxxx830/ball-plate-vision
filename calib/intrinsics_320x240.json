@@ -1,0 +1,38 @@
+{
+  "image_size": [
+    320,
+    240
+  ],
+  "pattern": [
+    11,
+    8
+  ],
+  "square_mm": 15.0,
+  "rms_px": 0.16137940795879089,
+  "camera_matrix": [
+    [
+      292.83399477031865,
+      0.0,
+      162.61825658621063
+    ],
+    [
+      0.0,
+      292.87464181510024,
+      125.71699115518585
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "dist_coeffs": [
+    -0.4675112561731949,
+    0.264962387683149,
+    0.0006065808532143912,
+    -0.0003896234108847112,
+    0.0
+  ],
+  "note": "Derived from intrinsics_640x480.json by exact 0.5 scaling: fx,fy,cx,cy halved; k1..k3 unchanged (dimensionless). rms_px halved accordingly. Use this file when calibrating the homography at QVGA 320x240.",
+  "source": "calib/intrinsics_640x480.json"
+}
