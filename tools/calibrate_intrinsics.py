@@ -182,11 +182,13 @@ def main():
         error = cv2.norm(imgpoints[i], projected, cv2.NORM_L2) / len(projected)
         per_image.append({"image": path, "reprojection_px": float(error)})
 
-    expected = {"QQVGA": (160, 120), "QVGA": (320, 240), "VGA": (640, 480)}
-    exp_size = expected.get(str(cfg.FRAMESIZE).upper())
-    if exp_size is not None and exp_size != size:
-        print("警告：标定图尺寸 %dx%d 和运行分辨率 FRAMESIZE=%s (%dx%d) 不一致！"
-              % (size[0], size[1], cfg.FRAMESIZE, exp_size[0], exp_size[1]))
+    # K/H 固定以 CALIB_BASE_SIZE 为基准（默认 320x240）；运行时切挡位由
+    # ball_config.use_resolution 按比例换算，所以这里要和基准比，而不是当前挡位。
+    base_size = getattr(cfg, "CALIB_BASE_SIZE", (320, 240))
+    if tuple(base_size) != size:
+        print("警告：标定图尺寸 %dx%d 和 CALIB_BASE_SIZE=%s 不一致！"
+              "标定值会被当作基准分辨率使用，运行时换挡位会按错的基准缩放。"
+              % (size[0], size[1], tuple(base_size)))
     if rms > 1.0:
         print("警告：RMS 偏大，检查棋盘格平整度、对焦、角点是否完整。")
 

@@ -164,10 +164,16 @@ def load_intrinsics(path, cfg):
         image_size = data.get("image_size")
         return K, dist, image_size, path
 
-    if cfg.CAMERA_MATRIX is None:
+    # 标定基准不随分辨率挡位变，优先用 BASE_*（use_resolution 不会缩放它们）
+    base_k = getattr(cfg, "BASE_CAMERA_MATRIX", None)
+    base_dist = getattr(cfg, "BASE_DIST_COEFFS", None)
+    if base_k is None:
+        base_k = cfg.CAMERA_MATRIX
+        base_dist = cfg.DIST_COEFFS
+    if base_k is None:
         raise ValueError("没有 %s，且 ball_config.py 里 CAMERA_MATRIX 也是 None"
                          % path)
-    return (cfg.CAMERA_MATRIX, list(cfg.DIST_COEFFS),
+    return (base_k, list(base_dist),
             None, "ball_config.py")
 
 

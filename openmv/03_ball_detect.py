@@ -33,6 +33,10 @@ import ball_core as core
 import ball_vision as v
 import coord_transform as ct
 
+# ★ 分辨率挡位：None = 用 ball_config.RESOLUTION；或 "QQVGA" / "QVGA" / "VGA"
+PRESET = None
+C.use_resolution(PRESET)
+
 
 def main():
     cam = v.init_camera()

@@ -22,8 +22,21 @@ import time
 
 import csi
 
-PIXFORMAT = csi.RGB565
-FRAMESIZE = csi.QVGA
+# ★ 分辨率挡位：None = 用 ball_config.RESOLUTION；或 "QQVGA" / "QVGA" / "VGA"
+PRESET = None
+
+_FRAMESIZES = {"QQVGA": csi.QQVGA, "QVGA": csi.QVGA, "VGA": csi.VGA}
+
+try:
+    import ball_config as _cfg
+    _cfg.use_resolution(PRESET)
+    FRAMESIZE = _FRAMESIZES.get(str(_cfg.FRAMESIZE).upper(), csi.QVGA)
+    PIXFORMAT = (csi.GRAYSCALE
+                 if str(getattr(_cfg, "PIXFORMAT", "RGB565")).upper() == "GRAYSCALE"
+                 else csi.RGB565)
+except ImportError:
+    FRAMESIZE = csi.QVGA
+    PIXFORMAT = csi.RGB565
 SETTLE_MS = 2000
 
 

@@ -13,6 +13,12 @@
 未标定时也会发帧，但 valid=0（用于先调通链路）。
 """
 
+import ball_config as C
+
+# ★ 分辨率挡位：None = 用 ball_config.RESOLUTION；或 "QQVGA" / "QVGA" / "VGA"
+PRESET = None
+C.use_resolution(PRESET)
+
 import ball_app
 
 ball_app.run(send_uart=True)

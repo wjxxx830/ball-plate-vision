@@ -34,6 +34,11 @@ try:
 except Exception:
     C = None
 
+# ★ 分辨率挡位：None = 用 ball_config.RESOLUTION；或 "QQVGA" / "QVGA" / "VGA"
+PRESET = None
+if C is not None:
+    C.use_resolution(PRESET)
+
 SETTINGS_PATHS = ("/flash/camera_settings.json", "camera_settings.json")
 
 FRAMESIZES = {

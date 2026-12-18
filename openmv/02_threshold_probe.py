@@ -28,12 +28,18 @@ except ImportError:
         "VS Code + jidian 环境只用于编辑和跑 PC 端 tools/ 标定工具，不能直接运行本脚本。"
     )
 
+import ball_config as C
 import ball_vision as v
 
-SAMPLE_BOX = 8        # 与 ball_config.SAMPLE_BOX 保持一致
-SAMPLE_FRAMES = 5     # 与 ball_config.SAMPLE_FRAMES 保持一致
-MARGIN_L = 15
-MARGIN_AB = 10
+# ★ 分辨率挡位：None = 用 ball_config.RESOLUTION；或 "QQVGA" / "QVGA" / "VGA"
+PRESET = None
+C.use_resolution(PRESET)
+
+# 采样框/帧数/余量都取自 ball_config（会随挡位缩放：QVGA 8px -> QQVGA 4px）
+SAMPLE_BOX = C.SAMPLE_BOX
+SAMPLE_FRAMES = C.SAMPLE_FRAMES
+MARGIN_L = C.SAMPLE_MARGIN_L
+MARGIN_AB = C.SAMPLE_MARGIN_AB
 
 
 def clamp(value, low, high):
@@ -117,7 +123,8 @@ def main():
             fps_frames = 0
 
         img.draw_rectangle(roi, color=(0, 255, 0), thickness=1)
-        blobs = img.find_blobs([threshold], pixels_threshold=100, merge=True, margin=6)
+        blobs = img.find_blobs([threshold], pixels_threshold=C.MIN_PIXELS,
+                               merge=True, margin=C.MERGE_MARGIN)
         for blob in blobs:
             img.draw_rectangle(blob.rect, color=(255, 0, 0), thickness=1)
             img.draw_cross((blob.cx, blob.cy), color=(255, 0, 0), size=5, thickness=1)

@@ -149,6 +149,38 @@ def platform_to_pixel(x_mm, y_mm, distort=True):
     return fx * xd + cx, fy * yd + cy
 
 
+def polygon_spans(pts, y_max=None):
+    """把凸多边形按水平扫描线切成 [(y, x_left, x_right), ...]（整像素、闭区间）。
+
+    用于把"板子形状"变成掩膜：掩膜里每一行画一条 1px 高的矩形即可。
+    只做一次（启动时），运行时不调用。
+    pts 是 [(x, y), ...] 顺时针或逆时针的顶点；y_max 限制在图像高度内。
+    """
+    n = len(pts)
+    if n < 3:
+        return []
+    ys = [p[1] for p in pts]
+    y0 = int(math.floor(min(ys)))
+    y1 = int(math.ceil(max(ys)))
+    if y0 < 0:
+        y0 = 0
+    if y_max is not None and y1 > y_max - 1:
+        y1 = y_max - 1
+
+    spans = []
+    for y in range(y0, y1 + 1):
+        xs = []
+        for i in range(n):
+            ax, ay = pts[i]
+            bx, by = pts[(i + 1) % n]
+            if (ay <= y < by) or (by <= y < ay):
+                t = (y - ay) / float(by - ay)
+                xs.append(ax + t * (bx - ax))
+        if len(xs) >= 2:
+            spans.append((y, int(round(min(xs))), int(round(max(xs)))))
+    return spans
+
+
 def pixel_to_platform(u, v):
     """返回 (x_mm, y_mm, valid)。
 

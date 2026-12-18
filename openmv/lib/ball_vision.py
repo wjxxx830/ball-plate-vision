@@ -161,6 +161,186 @@ def camera_info(cam):
 
 
 _plate_rect_cache = None
+_plate_rect_key = None
+
+
+_plate_poly_cache = None
+_plate_poly_key = None
+
+
+def plate_polygon(iw, ih):
+    """平台 ±PLATE_MM 的四角在**原始图像**里的像素位置（左上→右上→右下→左下）。
+
+    这就是摄像头拍到的板子形状（矩形板经过透视后的四边形）。返回 None 表示
+    没标定 / PLATE_MM<=0，调用方应退回矩形掩膜。
+    """
+    global _plate_poly_cache, _plate_poly_key
+
+    mm = float(getattr(C, "PLATE_MM", 0.0) or 0.0)
+    if mm <= 0.0 or not ct.is_ready():
+        return None
+    key = (str(getattr(C, "FRAMESIZE", "")), int(iw), int(ih), mm)
+    if _plate_poly_cache is not None and _plate_poly_key == key:
+        return _plate_poly_cache
+
+    pts = []
+    for (x, y) in ((-mm, -mm), (mm, -mm), (mm, mm), (-mm, mm)):
+        p = ct.platform_to_pixel(x, y)
+        if p is None:
+            return None
+        pts.append((float(p[0]), float(p[1])))
+    _plate_poly_cache = pts
+    _plate_poly_key = key
+    print("[VIS] plate polygon from PLATE_MM=%.0f: %s"
+          % (mm, [(round(p[0], 1), round(p[1], 1)) for p in pts]))
+    return _plate_poly_cache
+
+
+_span_mask_cache = None
+_span_mask_key = None
+
+
+def _rows_mask(img, spans):
+    """按行跨度 spans=[(y, xl, xr), ...] 生成掩膜：内部白（全 1）、外部黑。
+
+    只生成一次并缓存；每帧只需 `img.b_and(mask)`（C 代码，很快）。
+    生成方式：每行画一条白色的 1px 高的矩形——只做一次，行数 120/240/480，
+    在第一次调用时完成。任意形状（弯的边、缺口）都能表示。
+    """
+    global _span_mask_cache, _span_mask_key
+
+    spans = list(spans)
+    iw = img.width()
+    ih = img.height()
+    n = len(spans)
+    key = (iw, ih, str(getattr(C, "FRAMESIZE", "")), n,
+           spans[0] if n else None,
+           spans[n // 2] if n else None,
+           spans[-1] if n else None)
+    if _span_mask_cache is not None and _span_mask_key == key:
+        return _span_mask_cache
+
+    try:
+        mask = img.copy()
+        mask.clear()
+    except Exception as err:
+        print("[VIS] mask: copy/clear failed:", err)
+        return None
+
+    white = (255, 255, 255)
+    for (y, xl, xr) in spans:
+        if y < 0 or y >= ih:
+            continue
+        if xl < 0:
+            xl = 0
+        if xr > iw - 1:
+            xr = iw - 1
+        if xr >= xl:
+            try:
+                mask.draw_rectangle((xl, y, xr - xl + 1, 1),
+                                    color=white, fill=True)
+            except Exception as err:
+                print("[VIS] mask: draw failed:", err)
+                return None
+
+    _span_mask_cache = mask
+    _span_mask_key = key
+    return _span_mask_cache
+
+
+def _polygon_mask(img, pts):
+    """把标定四边形转成行跨度后交给 _rows_mask（旧的多边形掩膜路径）。"""
+    return _rows_mask(img, ct.polygon_spans(pts, img.height()))
+
+
+_plate_file_cache = None
+_plate_file_key = None
+_plate_file_warned = False
+
+
+def plate_spans_from_file(iw, ih):
+    """读 PLATE_MASK_FILE（由 11_plate_mask.py 生成），返回 [(y, xl, xr)]。
+
+    文件格式：
+        # plate_mask 160x120
+        y,x0,x1
+    分辨率与当前不同时按比例缩放（和 K/H 的挡位换算一致）。
+    文件不存在/格式不对返回 None（调用方退回标定四边形）。
+    """
+    global _plate_file_cache, _plate_file_key, _plate_file_warned
+
+    path = str(getattr(C, "PLATE_MASK_FILE", "") or "")
+    if not path:
+        return None
+    key = (path, int(iw), int(ih))
+    if _plate_file_cache is not None and _plate_file_key == key:
+        return _plate_file_cache
+
+    try:
+        handle = open(path, "r")
+        lines = handle.readlines()
+        handle.close()
+    except Exception:
+        if not _plate_file_warned:
+            _plate_file_warned = True
+            print("[VIS] plate mask file not found:", path, "-> fallback")
+        return None
+
+    sw = 0
+    sh = 0
+    spans = []
+    for line in lines:
+        line = line.strip()
+        if not line:
+            continue
+        if line[0] == "#":
+            try:
+                tok = line.split()[-1]
+                a, b = tok.split("x")
+                sw = int(a)
+                sh = int(b)
+            except Exception:
+                pass
+            continue
+        parts = line.split(",")
+        if len(parts) < 3:
+            continue
+        try:
+            spans.append((int(parts[0]), int(parts[1]), int(parts[2])))
+        except Exception:
+            continue
+    if not spans or sw <= 0 or sh <= 0:
+        return None
+    spans.sort()
+
+    if sw != iw or sh != ih:
+        sx = float(iw) / float(sw)
+        sy = float(ih) / float(sh)
+        merged = {}
+        for (y, x0, x1) in spans:
+            ny = int(round(y * sy))
+            if ny < 0 or ny >= ih:
+                continue
+            n0 = int(round(x0 * sx))
+            n1 = int(round(x1 * sx))
+            if n0 < 0:
+                n0 = 0
+            if n1 > iw - 1:
+                n1 = iw - 1
+            if n1 < n0:
+                continue
+            cur = merged.get(ny)
+            if cur is None:
+                merged[ny] = (n0, n1)
+            else:
+                merged[ny] = (min(cur[0], n0), max(cur[1], n1))
+        spans = [(ny, v[0], v[1]) for ny, v in sorted(merged.items())]
+
+    _plate_file_cache = spans
+    _plate_file_key = key
+    print("[VIS] plate mask file:", path, "rows=%d" % len(spans),
+          "(file %dx%d -> %dx%d)" % (sw, sh, iw, ih))
+    return spans
 
 
 def plate_rect(iw, ih):
@@ -173,12 +353,13 @@ def plate_rect(iw, ih):
 
     结果缓存（一次运行内标定不会变），避免每帧都做 4 次 H 反算。
     """
-    global _plate_rect_cache
+    global _plate_rect_cache, _plate_rect_key
 
     mm = float(getattr(C, "PLATE_MM", 0.0) or 0.0)
     if mm <= 0.0 or not ct.is_ready():
         return getattr(C, "PLATE_PIXELS", None)
-    if _plate_rect_cache is not None:
+    key = (str(getattr(C, "FRAMESIZE", "")), int(iw), int(ih))
+    if _plate_rect_cache is not None and _plate_rect_key == key:
         return _plate_rect_cache
 
     pts = []
@@ -197,26 +378,55 @@ def plate_rect(iw, ih):
         return getattr(C, "PLATE_PIXELS", None)
 
     _plate_rect_cache = (x0, y0, x1 - x0 + 1, y1 - y0 + 1)
+    _plate_rect_key = key
     print("[VIS] plate rect from PLATE_MM=%.0f: %s" % (mm, _plate_rect_cache))
     return _plate_rect_cache
 
 
 def mask_plate(img):
-    """把台面矩形以外的像素涂黑：等效于"裁剪画面"，但不动传感器窗口。
+    """把台面**形状以外**的像素涂黑：等效于"裁剪画面"，但不动传感器窗口。
 
     为什么不直接用 csi.window() 真裁剪：那会改变视场和主点，
     等于把已经标好的内参 K 和单应 H 全部作废。涂黑则一个坐标都不动。
 
     涂黑之后：桌面、手、白纸、画面四角的亮斑在**分割阶段**就不存在了，
     不再是"先检出再过滤"，也不会出现亮块和球 merge 到一起的情况。
-    开销是 4 次矩形填充，可以忽略。
 
-    矩形来源见 plate_rect()：PLATE_MM>0 时按 ±PLATE_MM 自动算。
+    形状由 `PLATE_MASK_SHAPE` 决定：
+    - "file"（默认）：读 11_plate_mask.py 生成的 `PLATE_MASK_FILE`——二值化
+      实测的板面轮廓（弯边也能贴合），逐行跨度 → 预生成掩膜 → b_and；
+    - "polygon"：按平台 ±PLATE_MM 四角组成的四边形（未去畸变时边缘是弯的，
+      只是近似）；
+    - "rect"：外接矩形（旧行为）。
+    文件/标定缺失或接口不支持时自动逐级回退到矩形填充。
     """
     if not bool(getattr(C, "PLATE_MASK", True)):
         return
     iw = img.width()
     ih = img.height()
+
+    shape = str(getattr(C, "PLATE_MASK_SHAPE", "file")).lower()
+    if shape in ("file", "auto"):
+        spans = plate_spans_from_file(iw, ih)
+        if spans:
+            mask = _rows_mask(img, spans)
+            if mask is not None:
+                try:
+                    img.b_and(mask)
+                    return
+                except Exception as err:
+                    print("[VIS] b_and failed, fallback:", err)
+    if shape in ("file", "auto", "polygon"):
+        pts = plate_polygon(iw, ih)
+        if pts is not None:
+            mask = _polygon_mask(img, pts)
+            if mask is not None:
+                try:
+                    img.b_and(mask)
+                    return
+                except Exception as err:
+                    print("[VIS] b_and failed, fallback rect:", err)
+
     rect = plate_rect(iw, ih)
     if not rect:
         return

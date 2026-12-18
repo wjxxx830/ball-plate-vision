@@ -38,6 +38,10 @@ import ball_core as core
 import ball_vision as v
 import coord_transform as ct
 
+# ★ 分辨率挡位：None = 用 ball_config.RESOLUTION；或 "QQVGA" / "QVGA" / "VGA"
+PRESET = None
+C.use_resolution(PRESET)
+
 # ---------------- 参数 ----------------
 WANT_MM_X = 87.0        # 期望的 x 半宽（能覆盖就保这个值）
 WANT_MM_Y = 87.0        # 期望的 y 半高

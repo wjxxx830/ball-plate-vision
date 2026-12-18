@@ -129,6 +129,122 @@ def test_distortion_matches_opencv():
     assert err < 0.05, "undistort diff %.6f px" % err
 
 
+@test
+def test_resolution_presets_preserve_mm():
+    """切分辨率挡位后：同一物理点仍映射到同一 mm，且像素按比例缩放。"""
+    C.use_resolution("QVGA")
+    base_k = C.CAMERA_MATRIX[0][0]
+    base_px = ct.platform_to_pixel(50.0, -30.0)
+    try:
+        for name, (w, h) in (("QQVGA", (160, 120)), ("QVGA", (320, 240)),
+                             ("VGA", (640, 480))):
+            C.use_resolution(name)
+            assert C.FRAMESIZE == name
+            sx, sy = w / 320.0, h / 240.0
+            assert abs(C.CAMERA_MATRIX[0][0] - base_k * sx) < 1e-6
+            assert abs(C.CAMERA_MATRIX[0][2] - 162.61825659 * sx) < 1e-6
+            assert abs(C.CAMERA_MATRIX[1][2] - 125.71699116 * sy) < 1e-6
+            px = ct.platform_to_pixel(50.0, -30.0)
+            assert abs(px[0] - base_px[0] * sx) < 1e-4, (name, px, base_px)
+            assert abs(px[1] - base_px[1] * sy) < 1e-4, (name, px, base_px)
+            x, y, ok = ct.pixel_to_platform(px[0], px[1])
+            assert ok and abs(x - 50.0) < 1e-3 and abs(y + 30.0) < 1e-3, (name, x, y)
+    finally:
+        C.use_resolution("QVGA")
+
+
+@test
+def test_resolution_preset_gates_and_idempotent():
+    """像素门槛按面积/长度缩放；反复调用不漂移；未知挡位报错。"""
+    try:
+        C.use_resolution("QQVGA")
+        q_min, q_max, q_small = C.MIN_PIXELS, C.MAX_PIXELS, C.SMALL_BLOB_PIXELS
+        q_jump, q_merge, q_box = C.MAX_JUMP_PX, C.MERGE_MARGIN, C.SAMPLE_BOX
+        assert q_min == 15 and q_max == 500 and q_small == 38, (q_min, q_max, q_small)
+        assert q_jump == 30 and q_merge == 4 and q_box == 4, (q_jump, q_merge, q_box)
+        assert C.PLATE_PIXELS == (20, 4, 123, 116), C.PLATE_PIXELS
+
+        # 再切一次同一挡位不能越缩越小（始终从 QVGA 基准换算）
+        C.use_resolution("QQVGA")
+        assert C.MIN_PIXELS == q_min and C.MAX_JUMP_PX == q_jump
+
+        C.use_resolution("VGA")
+        assert C.MIN_PIXELS == 240 and C.MAX_PIXELS == 8000 and C.SAMPLE_BOX == 16
+        assert C.MAX_JUMP_PX == 120 and C.MERGE_MARGIN == 16
+        assert C.PLATE_PIXELS == (80, 16, 492, 464), C.PLATE_PIXELS
+
+        C.use_resolution("QVGA")
+        assert C.MIN_PIXELS == 60 and C.MAX_PIXELS == 2000 and C.SAMPLE_BOX == 8
+        assert C.PLATE_PIXELS == (40, 8, 246, 232), C.PLATE_PIXELS
+
+        try:
+            C.use_resolution("SVGA")
+            raise AssertionError("未知挡位应报 ValueError")
+        except ValueError:
+            pass
+    finally:
+        C.use_resolution("QVGA")
+
+
+@test
+def test_resolution_base_calib_not_scaled():
+    """BASE_* 始终是 QVGA 标定值，切挡位不影响它。"""
+    C.use_resolution("QQVGA")
+    try:
+        assert abs(C.BASE_CAMERA_MATRIX[0][0] - 292.83399477) < 1e-6
+        assert abs(C.BASE_HOMOGRAPHY[0][0] - 0.62589851) < 1e-6
+    finally:
+        C.use_resolution("QVGA")
+
+
+def _in_spans(spans, x, y):
+    for (yy, xl, xr) in spans:
+        if yy == y and xl <= x <= xr:
+            return True
+    return False
+
+
+@test
+def test_polygon_spans_match_quad():
+    """掩膜用的扫描线：面积≈四边形面积，中心在内，外接矩形角在外。"""
+    C.use_resolution("QVGA")
+    try:
+        # (1) 面积校验：用小一点的 ±60mm，四边形完全落在画面内
+        m = 60.0
+        pts = [ct.platform_to_pixel(x, y) for (x, y) in
+               ((-m, -m), (m, -m), (m, m), (-m, m))]
+        spans = ct.polygon_spans(pts, 240)
+        assert len(spans) > 50, len(spans)
+        area = sum(xr - xl + 1 for (_, xl, xr) in spans)
+        n = len(pts)
+        shoelace = abs(sum(pts[i][0] * pts[(i + 1) % n][1]
+                           - pts[(i + 1) % n][0] * pts[i][1]
+                           for i in range(n))) / 2.0
+        assert abs(area - shoelace) < shoelace * 0.02, (area, shoelace)
+
+        # (2) ±85mm（实际掩膜）：中心在内，外接矩形角在外
+        m = 85.0
+        pts = [ct.platform_to_pixel(x, y) for (x, y) in
+               ((-m, -m), (m, -m), (m, m), (-m, m))]
+        spans = ct.polygon_spans(pts, 240)
+
+        # 平台中心在内
+        cx, cy = ct.platform_to_pixel(0.0, 0.0)
+        assert _in_spans(spans, int(round(cx)), int(round(cy)))
+
+        # 外接矩形左上角（板子之外）不在内
+        xs = [p[0] for p in pts]
+        ys = [p[1] for p in pts]
+        corner = (int(min(xs)) + 2, int(min(ys)) + 2)
+        assert not _in_spans(spans, corner[0], corner[1]), corner
+
+        # 平台左上角 (-85,-85) 在其内
+        c0 = ct.platform_to_pixel(-m, -m)
+        assert _in_spans(spans, int(round(c0[0])) + 1, int(round(c0[1])) + 1)
+    finally:
+        C.use_resolution("QVGA")
+
+
 def main():
     failed = 0
     for fn in TESTS:

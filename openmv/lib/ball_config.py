@@ -8,8 +8,21 @@
 
 # ---------------- 相机 ----------------
 PIXFORMAT = "RGB565"       # "RGB565"（彩色，默认）或 "GRAYSCALE"
-FRAMESIZE = "QVGA"         # "QQVGA"=160x120, "QVGA"=320x240, "VGA"=640x480
-FRAMEBUFFERS = 1           # 1 最省内存；想重叠采集可改 2
+# ---------------- 分辨率挡位（调试时改这一行） ----------------
+# "QQVGA" = 160x120（最快，约 4 倍像素量省掉）
+# "QVGA"  = 320x240（默认，标定基准）
+# "VGA"   = 640x480（最清，帧率最低）
+# 切换时 CAMERA_MATRIX / HOMOGRAPHY / 像素门槛会自动按比例换算（见文件末尾
+# use_resolution；标定值本身固定以 CALIB_BASE_SIZE=320x240 为基准，不用重标）。
+# 某个脚本里临时换挡位：在该脚本开头写  C.use_resolution("QQVGA")
+RESOLUTION = "QQVGA"
+# 帧缓冲数：**必须 >= 2 才能边采集边处理**。
+# 实测（2026-12-18）：裸 snapshot 循环 QQVGA/QVGA 都 46.6 fps，
+# 但加上 find_candidates（仅 3~5 ms）就掉到 23.5 fps（正好一半）——
+# 因为只有 1 个缓冲时，识别期间传感器不能写下一帧，每帧都白等一个周期。
+# 改成 2 后传感器可以往另一个缓冲写，帧率应接近 40+ fps。
+# 内存：QVGA 每帧 150 KB，2 帧约 300 KB；VGA 每帧 614 KB（2 帧 1.2 MB，可能不够）。
+FRAMEBUFFERS = 2
 SETTLE_MS = 2000           # 上电后等自动曝光/增益/白平衡收敛的时间
 LOCK_GAIN = True
 LOCK_WHITEBAL = True
@@ -99,6 +112,23 @@ PLATE_MM = 85.0
 # 不会再有"亮块和球 merge 到一起"或"假目标抢球"。
 # 想对比效果时改成 False。
 PLATE_MASK = True
+
+# 掩膜形状：
+#   "file"（默认）  = 读 PLATE_MASK_FILE —— 由 11_plate_mask.py 用二值化实测
+#                     出的板面轮廓（未去畸变时边缘是弯的，只有实测轮廓才贴合）；
+#   "polygon"       = 按平台 ±PLATE_MM 的四角组成四边形（透视近似，边缘是直的）；
+#   "rect"          = 四角的外接矩形（最旧的行为）。
+# 文件不存在时自动退回 polygon，再不行退回 rect。
+PLATE_MASK_SHAPE = "file"
+
+# 11_plate_mask.py 生成的轮廓文件：每行 "y,x0,x1"（板面在打孔该行的左右边界）。
+# 第一行 "# plate_mask 160x120" 记录生成时的分辨率；运行时分辨率不同会按比例缩放。
+PLATE_MASK_FILE = "/flash/plate_mask.txt"
+
+# 11_plate_mask.py 找板面用的二值化阈值：取"暗"的板面（L 低），
+# 实测台面 L 约 27~37，桌面 70~90，所以用 L 0~55 能分开；
+# 换灯光后如果轮廓不对，先改这里。
+PLATE_FIND_THRESHOLDS = [(0, 55, -128, 127, -128, 127)]
 
 # 标定完成后，优先使用"球心落在 PLATFORM_* 之内"的候选：
 #   界内有候选 -> 只用界内的（画面四角的亮斑/白纸/手会被排除，不会靠面积把球挤掉；
@@ -208,3 +238,121 @@ CALIB_TRIGGER_PIN = "P9"    # 接 GND 有效，内部上拉
 UART_ID = 3                 # UART3：P4=TX, P5=RX
 UART_BAUD = 115200
 PROTOCOL_VERSION = 3        # 文本帧版本；v2 = mm 坐标，v3 = mm 坐标 + 速度(mm/s)
+
+
+# ================= 分辨率挡位（自动换算） =================
+# 上面所有常量都是按 QVGA 320x240 写的；CALIB 段的 K/H 也固定是 QVGA 标定基准。
+# 切挡位时在这里按比例换算，不改上面的数字：
+#   K      : fx,fy,cx,cy 按 宽/高 比例缩放（畸变系数 k1,k2,p1,p2,k3 是归一化量，不缩放）
+#   H      : 左乘 diag(1/sx, 1/sy, 1)，仍然把“去畸变像素”映射到平台 mm
+#   面积门槛（MIN/MAX/SMALL_BLOB_PIXELS）× (sx*sy)
+#   长度门槛（MAX_JUMP_PX / MERGE_MARGIN / SAMPLE_BOX）× sx（PLATE_PIXELS/ROI 按轴）
+# 注意：切到 QQVGA 后球的直径约 6~7 px，阈值（LAB）不用改，但像素门槛会自动减半缩放。
+RESOLUTION_PRESETS = {
+    "QQVGA": (160, 120),
+    "QVGA": (320, 240),
+    "VGA": (640, 480),
+}
+CALIB_BASE_SIZE = (320, 240)   # CALIB 段 K/H 对应的分辨率（不要改）
+
+_BASE_SNAPSHOT = None
+
+
+def _snapshot_base():
+    """记下文件里（QVGA 基准）的原始值，供 use_resolution 按挡位换算。"""
+    global _BASE_SNAPSHOT
+    if _BASE_SNAPSHOT is not None:
+        return
+    _BASE_SNAPSHOT = {
+        "CAMERA_MATRIX": CAMERA_MATRIX,
+        "DIST_COEFFS": list(DIST_COEFFS) if DIST_COEFFS is not None else None,
+        "HOMOGRAPHY": HOMOGRAPHY,
+        "MIN_PIXELS": MIN_PIXELS,
+        "MAX_PIXELS": MAX_PIXELS,
+        "SMALL_BLOB_PIXELS": SMALL_BLOB_PIXELS,
+        "MAX_JUMP_PX": MAX_JUMP_PX,
+        "MERGE_MARGIN": MERGE_MARGIN,
+        "SAMPLE_BOX": SAMPLE_BOX,
+        "PLATE_PIXELS": PLATE_PIXELS,
+        "ROI": ROI,
+    }
+
+
+def _scaled(value, factor, minimum=0):
+    if value is None:
+        return None
+    out = int(round(float(value) * factor))
+    if out < minimum:
+        out = minimum
+    return out
+
+
+def use_resolution(name=None):
+    """按挡位名换算所有分辨率相关参数；name=None 时用文件顶部的 RESOLUTION。
+
+    返回实际生效的挡位名（"QQVGA" / "QVGA" / "VGA"）。可反复调用，始终从
+    QVGA 基准值换算，不会越算越小/越大。MicroPython 和 PC 都能用。
+    """
+    global FRAMESIZE, CAMERA_MATRIX, HOMOGRAPHY, MIN_PIXELS, MAX_PIXELS
+    global SMALL_BLOB_PIXELS, MAX_JUMP_PX, MERGE_MARGIN, SAMPLE_BOX
+    global PLATE_PIXELS, ROI, RESOLUTION
+
+    _snapshot_base()
+    key = str(RESOLUTION if name is None else name).strip().upper()
+    if key not in RESOLUTION_PRESETS:
+        raise ValueError("未知分辨率挡位 %r，可选: %s" % (key, sorted(RESOLUTION_PRESETS)))
+    w, h = RESOLUTION_PRESETS[key]
+    sx = float(w) / float(CALIB_BASE_SIZE[0])
+    sy = float(h) / float(CALIB_BASE_SIZE[1])
+    area = sx * sy
+
+    RESOLUTION = key
+    FRAMESIZE = key
+
+    K = _BASE_SNAPSHOT["CAMERA_MATRIX"]
+    if K is not None:
+        CAMERA_MATRIX = [
+            [K[0][0] * sx, K[0][1] * sx, K[0][2] * sx],
+            [K[1][0] * sy, K[1][1] * sy, K[1][2] * sy],
+            [K[2][0], K[2][1], K[2][2]],
+        ]
+    H = _BASE_SNAPSHOT["HOMOGRAPHY"]
+    if H is not None:
+        HOMOGRAPHY = [
+            [H[0][0] / sx, H[0][1] / sy, H[0][2]],
+            [H[1][0] / sx, H[1][1] / sy, H[1][2]],
+            [H[2][0] / sx, H[2][1] / sy, H[2][2]],
+        ]
+
+    MIN_PIXELS = _scaled(_BASE_SNAPSHOT["MIN_PIXELS"], area, 1)
+    MAX_PIXELS = _scaled(_BASE_SNAPSHOT["MAX_PIXELS"], area, MIN_PIXELS)
+    SMALL_BLOB_PIXELS = _scaled(_BASE_SNAPSHOT["SMALL_BLOB_PIXELS"], area, 1)
+    MAX_JUMP_PX = _scaled(_BASE_SNAPSHOT["MAX_JUMP_PX"], sx, 1)
+    MERGE_MARGIN = _scaled(_BASE_SNAPSHOT["MERGE_MARGIN"], sx, 0)
+    SAMPLE_BOX = _scaled(_BASE_SNAPSHOT["SAMPLE_BOX"], sx, 1)
+
+    plate = _BASE_SNAPSHOT["PLATE_PIXELS"]
+    if plate is not None:
+        x, y, pw, ph = plate
+        PLATE_PIXELS = (_scaled(x, sx), _scaled(y, sy),
+                        _scaled(pw, sx, 1), _scaled(ph, sy, 1))
+    else:
+        PLATE_PIXELS = None
+
+    base_roi = _BASE_SNAPSHOT["ROI"]
+    if base_roi is not None:
+        x, y, rw, rh = base_roi
+        ROI = (_scaled(x, sx), _scaled(y, sy),
+               _scaled(rw, sx, 1), _scaled(rh, sy, 1))
+    else:
+        ROI = None
+    return key
+
+
+# 记下原始 QVGA 标定值，再换算到 RESOLUTION 指定的挡位。
+# 标定工具要读不随挡位变的原始值，用下面的 BASE_*。
+_snapshot_base()
+BASE_CAMERA_MATRIX = _BASE_SNAPSHOT["CAMERA_MATRIX"]
+BASE_DIST_COEFFS = _BASE_SNAPSHOT["DIST_COEFFS"]
+BASE_HOMOGRAPHY = _BASE_SNAPSHOT["HOMOGRAPHY"]
+use_resolution()
