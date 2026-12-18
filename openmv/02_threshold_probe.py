@@ -124,7 +124,9 @@ def main():
 
         img.draw_rectangle(roi, color=(0, 255, 0), thickness=1)
         blobs = img.find_blobs([threshold], pixels_threshold=C.MIN_PIXELS,
-                               merge=True, margin=C.MERGE_MARGIN)
+                               merge=True, margin=C.MERGE_MARGIN,
+                               x_stride=int(getattr(C, "BLOB_X_STRIDE", 2)),
+                               y_stride=int(getattr(C, "BLOB_Y_STRIDE", 1)))
         for blob in blobs:
             img.draw_rectangle(blob.rect, color=(255, 0, 0), thickness=1)
             img.draw_cross((blob.cx, blob.cy), color=(255, 0, 0), size=5, thickness=1)

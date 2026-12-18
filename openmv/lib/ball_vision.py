@@ -500,6 +500,10 @@ def find_candidates(img, loose=False):
         "area_threshold": C.MIN_PIXELS,
         "merge": True,
         "margin": C.MERGE_MARGIN,
+        # 步长=1：默认 x_stride=2 每两列才采一个点，QQVGA 球只有 6~7px，
+        # 质心/长宽比会被量化（改见 ball_config.BLOB_X_STRIDE 注释）
+        "x_stride": int(getattr(C, "BLOB_X_STRIDE", 2)),
+        "y_stride": int(getattr(C, "BLOB_Y_STRIDE", 1)),
     }
     if C.ROI:
         kwargs["roi"] = C.ROI

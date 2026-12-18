@@ -532,7 +532,8 @@ OpenMV 控制台和 `uart_monitor.ps1` 会直接打印 `|v|` 和 `dir`，方便�
 | `EXPOSURE_US` / `GAIN_DB` | 0 / 0.0 | 0 = 开机读当前值后锁定。想跨次开机一致就填实测值（08 可自动写） |
 | `WB_GAIN_DB` | None | None = 锁定开机白平衡；或 `(r_db, g_db, b_db)` 固定白平衡（08 可写） |
 | `BRIGHTNESS` / `CONTRAST` / `SATURATION` | 0 / 0 / 0 | 08 调整后写回，02/03/04/05 自动应用 |
-| `THRESHOLDS` | L[70,100] a[-19,4] b[-20,5] | 白球 LAB 阈值。**改过曝光/光照后必须用 02 重采** |
+| `THRESHOLDS` | L[65,100] a[-19,4] b[-20,5] | 白球 LAB 阈值（2026-12-18 从 L_min=70 降到 65：有板面掩膜后不用再靠它挡桌面，**待 02 复核**）。**改过曝光/光照后必须用 02 重采** |
+| `BLOB_X_STRIDE` / `BLOB_Y_STRIDE` | 1 / 1 | `find_blobs` 采样步长。默认 x_stride=2 会漏半列；QQVGA 球仅 6~7 px，改成 1 质心更准 |
 | `MIN_PIXELS` / `MAX_PIXELS` | 60 / 2000 | 面积上下限。球在 QVGA 只有 12~13 px（85~130 px²） |
 | `MIN_ROUNDNESS` / `MIN_DENSITY` | 0.50 / 0.45 | 形状筛选（大色块用） |
 | `SMALL_BLOB_PIXELS` | 150 | 面积 ≤ 它的候选改用下面这套放宽门槛 |
