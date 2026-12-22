@@ -3,12 +3,12 @@
 """PC 主机采集：OpenMV 实时预览 + 键盘 s 拍照（不经过 OpenMV IDE 的输入限制）。
 
 依赖 jidian 环境里的 openmv / opencv / pyserial（已安装）：
-    D:\\anaconda3\\envs\\jidian\\python.exe -m pip install openmv
+    python -m pip install openmv
 
 用法：
 1. 关掉/断开 OpenMV IDE 里的摄像头连接（释放 COM 口）；
 2. 插好摄像头，运行：
-       D:\\anaconda3\\envs\\jidian\\python.exe tools\\host_capture.py
+       python tools\\host_capture.py
    或激活环境后：
        python tools\\host_capture.py
 3. 弹出的窗口里：
@@ -171,7 +171,7 @@ def main():
             import PIL  # noqa: F401
         except ImportError:
             print("JPEG 预览需要 Pillow，请先安装：")
-            print(r"  D:\anaconda3\envs\jidian\python.exe -m pip install pillow")
+            print(r"  python -m pip install pillow")
             return 1
 
     os.makedirs(args.out, exist_ok=True)

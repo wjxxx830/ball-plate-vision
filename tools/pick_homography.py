@@ -13,7 +13,7 @@
 4. 看残差，确认后运行 tools/upload_lib.py 把配置传到摄像头。
 
 用法（在工程根目录下）：
-    D:\\anaconda3\\envs\\jidian\\python.exe tools\\pick_homography.py --image calib\\grid\\chess_01.bmp
+    python tools\\pick_homography.py --image calib\\grid\\chess_01.bmp
     ... --image calib\\grid\\chess_01.bmp --zoom 2
     ... --image calib\\grid\\chess_01.bmp --no-write
 
@@ -253,7 +253,7 @@ def run_solver(points_path, intrinsics_path, no_write):
     code = subprocess.call(command, cwd=PROJECT_ROOT)
     if code == 0 and not no_write:
         print("\n下一步：")
-        print("  D:\\anaconda3\\envs\\jidian\\python.exe tools\\upload_lib.py")
+        print("  python tools\\upload_lib.py")
         print("  然后复位摄像头，运行 04_ball_track.py 验证 mm 坐标。")
     return code
 
@@ -303,7 +303,7 @@ def main():
     if not image_path:
         print("没有找到平台照片。")
         print("先拍一张（VGA，和标定内参同分辨率）：")
-        print("  D:\\anaconda3\\envs\\jidian\\python.exe tools\\host_capture.py --out calib\\grid")
+        print("  python tools\\host_capture.py --out calib\\grid")
         print("然后：")
         print("  ... tools\\pick_homography.py --image calib\\grid\\chess_01.bmp")
         return 1

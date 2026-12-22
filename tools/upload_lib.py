@@ -9,7 +9,7 @@
 用法：
 1. 摄像头插好，OpenMV IDE 断开连接；
 2. 运行：
-       D:\\anaconda3\\envs\\jidian\\python.exe tools\\upload_lib.py
+       python tools\\upload_lib.py
 3. 如果最后 CHECK 失败，拔插一次摄像头再跑 host_capture。
 
 脱机自动运行（上电就跑识别程序）：

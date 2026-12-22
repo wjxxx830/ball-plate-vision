@@ -3,7 +3,7 @@
 > 固件口径：**OpenMV 固件 v5.x（`import csi`）**，推荐 IDE 5.1.0 + 固件 5.0.1。
 > 最后更新：**2026-12-22**
 >
-> **当前状态**（细节见项目内的 `agent.md`——本地交接文档，已加入 `.gitignore` 不入库）：
+> **当前状态**：
 > QVGA 320×240 已标定（内参 RMS 0.161 px、九点 H **RMS 0.446 mm / max 0.716 mm**）→ mm 坐标可用；
 > 平台有效范围 **±87 mm**，裁切范围由 `PLATE_MM=85` 按标定自动算出；
 > UART 协议 **v3（坐标 + 速度）**，接口说明见 [docs/uart_protocol.md](docs/uart_protocol.md)；
@@ -62,7 +62,6 @@
 ```text
 jidian\   （项目根目录）
 ├─ README.md
-├─ agent.md                       # 交接说明（**本地文档，已 .gitignore，不入库**）
 ├─ pyrightconfig.json              # 编辑器：Pylance 路径/检查级别（入仓库）
 ├─ .vscode\                        # **本地**编辑器配置（含解释器绝对路径，已 .gitignore）
 ├─ typings\                        # csi/machine/omv 的 .pyi 桩（仅编辑器）
@@ -104,9 +103,9 @@ jidian\   （项目根目录）
 │  └─ _imgio.py                   # OpenCV 中文路径读写
 ├─ docs\
 │  ├─ test_record.md              # 验收/测试记录模板
-│  └─ uart_protocol.md            # 通信接口说明（可直接发组员）
+│  └─ uart_protocol.md            # 通信接口说明（可直接发给队友）
 └─ calib\
-   ├─ chess\                      # 棋盘格原图（内参的输入）
+   ├─ chess\                      # 棋盘格原图（**不入库**：含人像已从仓库移除；重标内参时自拍）
    ├─ grid\                       # 平台照片（pick_homography 用）
    ├─ points.csv                  # 九点（头 `image_size=320x240`、`undistorted=1`）
    ├─ intrinsics.json             # 内参（和 FRAMESIZE 同分辨率）
@@ -237,7 +236,7 @@ jidian\   （项目根目录）
 
 ### 4.1 准备棋盘格
 
-- 你们用的标定板是 **Q12-240-15**：**12×9 个方格、方格 15 mm、外框 240 mm**；
+- 本项目使用的标定板是 **Q12-240-15**：**12×9 个方格、方格 15 mm、外框 240 mm**；
 - OpenCV 要的是**内角点**：12×9 个方格对应 `CALIB_PATTERN=(11, 8)`、`CALIB_SQUARE_MM=15.0`，已经填好；
 - 如果厂家把“12×9”标的是内角点数（少见），把 `CALIB_PATTERN` 改成 `(12, 9)`，或跑内参工具时加 `--pattern 12x9`；
 - 铝基板容易反光：用柔和漫射光，避免灯管/窗户直接映在棋盘上；
@@ -298,11 +297,12 @@ jidian\   （项目根目录）
 **标定基准固定为 QVGA 320×240**：`CALIB` 段的 K/H 都是这个分辨率下的值，标定图要按
 `calib\intrinsics_320x240.json` 对应的 320×240 拍；运行时换挡位由 `ball_config` 自动换算，**不用重标**。
 
-> **⚠️ 现在不要直接跑 `calibrate_intrinsics.py`**
-> `calib\chess` 里现有 15 张是 **640×480 的旧图**（当初 VGA 标定用的）。工具发现尺寸和
-> `CALIB_BASE_SIZE=QVGA` 不一致时**只打印警告、仍然会写**：结果是把内参写成 640 版，
-> 并且**清空 `HOMOGRAPHY`**（当前 RMS 0.446 mm 的九点成果会丢）。
-> 真要重标内参：先用 `--images` 指向一目录放 320 的棋盘格图，或先把旧图移走。
+> **⚠️ 仓库里不含棋盘格照片**
+> 原来的 15 张 `calib\chess` 是 640×480 的旧图且含人像，为隐私已从仓库移除
+> （本地文件仍保留，只是被 `.gitignore` 排除）。已算好的 QVGA 内参在
+> `calib\intrinsics_320x240.json`；要重标内参：按 §4.2 自己拍一批 **320×240** 的
+> 棋盘格图放进 `calib\chess`，再跑 `calibrate_intrinsics.py`（它默认读该目录）。
+> 注意：用 640×480 的图会把内参写成 640 版并清空 `HOMOGRAPHY`。
 
 看点：
 
@@ -336,7 +336,7 @@ jidian\   （项目根目录）
 
 其余：
 
-- 按你们平台的实际尺寸、标记位置改 `CALIB_GRID_MM`；
+- 按实际平台尺寸、标记位置改 `CALIB_GRID_MM`；
 - 平台有效范围是 `PLATFORM_X/Y = ±87`，超出 `valid=0`；裁切由 `PLATE_MM=85` 按标定自动算；
   这个矩形同时也是**候选过滤**的依据（`REQUIRE_PLATFORM`），别设得比台面小太多；
 - 这 9 个点必须真实标在平台上，球要能准确放上去；
@@ -487,7 +487,7 @@ $BPV,3,M,42,12.3,-45.6,60.0,40.0,1,30.0,12,123456*10
 ```
 
 > 完整的字段说明、ESP32 参考解析代码、更多测试向量见 [docs/uart_protocol.md](docs/uart_protocol.md)
-> （那份文档是给组员的独立接口说明，可直接转发）。
+> （那份文档是给队友的独立接口说明，可直接转发）。
 
 - `seq`：0~9999，丢帧检测；
 - `x/y`：平台 mm，保留 1 位小数；

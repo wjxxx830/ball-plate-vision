@@ -10,12 +10,12 @@
     EXPOSURE_US, GAIN_DB, WB_GAIN_DB, BRIGHTNESS, CONTRAST, SATURATION
 
 用法（工程根目录）：
-    D:\\anaconda3\\envs\\jidian\\python.exe tools\\apply_camera_settings.py
+    python tools\\apply_camera_settings.py
     ... --source file
     ... --no-write
 
 写完后再运行：
-    D:\\anaconda3\\envs\\jidian\\python.exe tools\\upload_lib.py
+    python tools\\upload_lib.py
 """
 
 import argparse
@@ -261,7 +261,7 @@ def main():
 
     print("已写入", args.config, "（备份", args.config + ".bak）")
     print("\n下一步：")
-    print("  D:\\anaconda3\\envs\\jidian\\python.exe tools\\upload_lib.py")
+    print("  python tools\\upload_lib.py")
     print("  然后重新跑 02_threshold_probe.py 更新 THRESHOLDS。")
     return 0
 

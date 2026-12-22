@@ -9,7 +9,7 @@
 用法：
 1. OpenMV IDE 断开连接；
 2. 运行：
-       D:\\anaconda3\\envs\\jidian\\python.exe tools\\upload_camera_settings.py
+       python tools\\upload_camera_settings.py
 3. 然后用 IDE 的 Settings Editor 打开/保存，或运行 openmv\\08_camera_tune.py。
 """
 

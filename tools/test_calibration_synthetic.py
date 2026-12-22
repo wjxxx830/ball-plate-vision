@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """合成棋盘格图片 -> 跑 calibrate_intrinsics.py -> 检查内参恢复（PC 端）。
 
-需要 OpenCV + numpy（例如 D:\\anaconda3\\python.exe）：
+需要 OpenCV + numpy（例如 jidian 环境里的 python）：
 
-    D:\\anaconda3\\python.exe tools\\test_calibration_synthetic.py
+    python tools\\test_calibration_synthetic.py
 
 它不会碰 ball_config.py（子进程用 --no-write）。
 """

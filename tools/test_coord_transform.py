@@ -4,7 +4,7 @@
 运行：
     python tools/test_coord_transform.py
 
-有 OpenCV 时（例如 D:\\anaconda3\\python.exe）会额外和
+有 OpenCV 时（例如 jidian 环境里的 python）会额外和
 cv2.undistortPoints 对比去畸变结果。
 """
 

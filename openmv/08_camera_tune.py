@@ -8,7 +8,7 @@
    Open OpenMV Cam Settings Config File，调滑块，点 Save；
 3. 运行本脚本看实时画面；
 4. 调好后在 PC 上运行：
-       D:\\anaconda3\\envs\\jidian\\python.exe tools\\apply_camera_settings.py
+       python tools\\apply_camera_settings.py
    把 JSON 里的值写回 openmv/lib/ball_config.py；
 5. 再运行 tools\\upload_lib.py 同步到摄像头。
 

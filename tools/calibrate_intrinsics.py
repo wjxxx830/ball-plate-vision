@@ -8,7 +8,7 @@
 2. 把 calib\chess 放到电脑工程目录下（脚本默认读这里）；
 3. 运行本脚本（用装了 OpenCV 的 Python，例如 jidian 环境）：
 
-   D:\\anaconda3\\envs\\jidian\\python.exe tools\\calibrate_intrinsics.py
+   python tools\\calibrate_intrinsics.py
 
 输出：
 - calib/intrinsics.json：相机内参、畸变系数、重投影误差；
@@ -31,7 +31,7 @@ try:
     import cv2
 except ImportError:
     print("缺少 OpenCV。请用装了 opencv 的 Python 运行，例如：")
-    print(r"  D:\anaconda3\python.exe tools\calibrate_intrinsics.py")
+    print(r"  python tools\calibrate_intrinsics.py")
     sys.exit(1)
 
 from _calib_common import (  # noqa: E402
