@@ -1,7 +1,7 @@
 # 球-板平衡系统 · OpenMV 视觉节点（识别 + 标定 + mm/速度输出）
 
 > 固件口径：**OpenMV 固件 v5.x（`import csi`）**，推荐 IDE 5.1.0 + 固件 5.0.1。
-> 最后更新：**2026-11-27**
+> 最后更新：**2026-12-22**
 >
 > **当前状态**（细节见项目内的 `agent.md`——本地交接文档，已加入 `.gitignore` 不入库）：
 > QVGA 320×240 已标定（内参 RMS 0.161 px、九点 H **RMS 0.446 mm / max 0.716 mm**）→ mm 坐标可用；
@@ -9,6 +9,7 @@
 > UART 协议 **v3（坐标 + 速度）**，接口说明见 [docs/uart_protocol.md](docs/uart_protocol.md)；
 > 支持脱机自动运行（`upload_lib.py --with-main`）；相机调参链路 08 + 三个 PC 工具已就位；
 > **尚未与 ESP32 实测联调**，平台倾斜补偿未做。
+> 演示视频见 [videos/](videos/)（见下方「演示视频」一节）。
 
 > **命令里的 `%PY%`**：指装好依赖（`environment.yml`）的 Python 解释器。
 > Windows 上各开一个终端先设一次（换成你自己的路径）：
@@ -18,6 +19,21 @@
 > :: 或用 conda 环境里的解释器，例如：
 > :: set PY=C:\path\to\python.exe
 > ```
+
+## 演示视频（`videos/`）
+
+四段录屏展示识别与跟踪效果。画面是**去畸变 + 单应后的平台俯视图**（板外涂黑），
+绿色十字为跟踪点，左上角实时显示平台坐标 `x`/`y`（mm）与速度 `v`（mm/s）。
+
+| 文件 | 时长 | 内容 |
+|---|---|---|
+| [videos/recognition.mp4](videos/recognition.mp4) | 24.3 s | **识别演示**：白球在平台上移动、十字跟随球心；中途有手 / 白色物体 / 线缆进入画面，用于观察抗干扰表现 |
+| [videos/circle.mp4](videos/circle.mp4) | 26.3 s | 球沿**圆形**轨迹运动 |
+| [videos/rectangle.mp4](videos/rectangle.mp4) | 15.9 s | 球沿**矩形**轨迹运动 |
+| [videos/figure8.mp4](videos/figure8.mp4) | 43.7 s | 球沿 **8 字**轨迹运动（行程最长） |
+
+> 全部 320×240；`recognition.mp4` 28 fps，其余 30 fps（录制帧率，不是相机帧率）。
+> 视频仅作效果演示，**不是帧率/精度的测量依据**——帧率见 §8 与 `openmv/10_fps_probe.py`。
 
 ## 0. 全流程图
 
@@ -51,6 +67,7 @@ jidian\   （项目根目录）
 ├─ .vscode\                        # **本地**编辑器配置（含解释器绝对路径，已 .gitignore）
 ├─ typings\                        # csi/machine/omv 的 .pyi 桩（仅编辑器）
 ├─ environment.yml                 # conda 环境 jidian 的重建文件
+├─ videos\                         # 演示录屏（4 个 mp4，见「演示视频」一节）
 ├─ openmv\
 │  ├─ 01_camera_check.py          # 相机/板型/帧率/曝光自检
 │  ├─ 02_threshold_probe.py       # 白球 LAB 阈值采样
@@ -532,7 +549,7 @@ OpenMV 控制台和 `uart_monitor.ps1` 会直接打印 `|v|` 和 `dir`，方便�
 | `EXPOSURE_US` / `GAIN_DB` | 0 / 0.0 | 0 = 开机读当前值后锁定。想跨次开机一致就填实测值（08 可自动写） |
 | `WB_GAIN_DB` | None | None = 锁定开机白平衡；或 `(r_db, g_db, b_db)` 固定白平衡（08 可写） |
 | `BRIGHTNESS` / `CONTRAST` / `SATURATION` | 0 / 0 / 0 | 08 调整后写回，02/03/04/05 自动应用 |
-| `THRESHOLDS` | L[65,100] a[-19,4] b[-20,5] | 白球 LAB 阈值（2026-12-18 从 L_min=70 降到 65：有板面掩膜后不用再靠它挡桌面，**待 02 复核**）。**改过曝光/光照后必须用 02 重采** |
+| `THRESHOLDS` | L[45,100] a[-19,4] b[-20,15] | 白球 LAB 阈值（2026-12-18 从 L_min=70 降到 65；2026-12-22 换环境后实测球 L 均值 65、B 到 11 → L_min 45、B_max 15，以 `02` 采样为准）。**改过曝光/光照后必须用 02 重采** |
 | `BLOB_X_STRIDE` / `BLOB_Y_STRIDE` | 1 / 1 | `find_blobs` 采样步长。默认 x_stride=2 会漏半列；QQVGA 球仅 6~7 px，改成 1 质心更准 |
 | `MIN_PIXELS` / `MAX_PIXELS` | 60 / 2000 | 面积上下限。球在 QVGA 只有 12~13 px（85~130 px²） |
 | `MIN_ROUNDNESS` / `MIN_DENSITY` | 0.50 / 0.45 | 形状筛选（大色块用） |
